@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: cd js && npm test
-      - run: cd mcp && npm install && npm test
+      - run: cd mcp && npm install --no-save ../js && npm test
   python:
     runs-on: ubuntu-latest
     strategy:
