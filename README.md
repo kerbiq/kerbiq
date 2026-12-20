@@ -4,6 +4,10 @@ Tamper-evident timestamps for files, logs and AI output. Hash locally, anchor th
 
 Website: [kerbiq.eu](https://kerbiq.eu) (EN) · [kerbiq.de](https://kerbiq.de) (DE) · Free API key: [kerbiq.eu/en/api-key](https://kerbiq.eu/en/api-key/) · API docs: [kerbiq.eu/en/docs](https://kerbiq.eu/en/docs/)
 
+**No code?** Stamp files right in the browser at [kerbiq.eu/en/stamp](https://kerbiq.eu/en/stamp/). Only the fingerprint leaves your machine:
+
+![Stamping a file in the browser and opening its public proof page](docs/demo.gif)
+
 | Folder | Package | What it is |
 | --- | --- | --- |
 | [`js/`](js/) | [`kerbiq`](https://www.npmjs.com/package/kerbiq) | Zero-dependency Node client and CLI: hash, stamp, batch, verify |
