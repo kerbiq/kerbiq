@@ -1,0 +1,48 @@
+{
+  "name": "kerbiq",
+  "version": "0.2.1",
+  "description": "Tamper-evident timestamps for files and logs, anchored on Algorand (post-quantum state proofs). Hash locally, stamp via the KERBIQ API, verify without trusting us.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "types": "./src/index.d.ts",
+  "bin": {
+    "kerbiq": "bin/kerbiq.js"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "timestamp",
+    "proof",
+    "audit-log",
+    "ai-act",
+    "algorand",
+    "post-quantum",
+    "falcon",
+    "notarization",
+    "integrity"
+  ],
+  "homepage": "https://kerbiq.eu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kerbiq/kerbiq.git",
+    "directory": "js"
+  },
+  "bugs": {
+    "url": "https://github.com/kerbiq/kerbiq/issues",
+    "email": "info@kerbiq.de"
+  }
+}

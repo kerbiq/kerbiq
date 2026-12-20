@@ -1,0 +1,54 @@
+{
+  "name": "kerbiq-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for KERBIQ: let AI agents timestamp their outputs, logs and files on Algorand and verify proofs without trusting KERBIQ.",
+  "type": "module",
+  "bin": {
+    "kerbiq-mcp": "bin/kerbiq-mcp.js"
+  },
+  "main": "./server.js",
+  "exports": {
+    ".": "./server.js"
+  },
+  "files": [
+    "bin",
+    "server.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "kerbiq": "^0.2.0",
+    "zod": "^3.25.0"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "timestamp",
+    "proof",
+    "audit-log",
+    "ai-act",
+    "algorand",
+    "ai-agents",
+    "notarization"
+  ],
+  "homepage": "https://kerbiq.eu/en/docs/#mcp",
+  "license": "MIT",
+  "mcpName": "io.github.kerbiq/kerbiq-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kerbiq/kerbiq.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/kerbiq/kerbiq/issues",
+    "email": "info@kerbiq.de"
+  }
+}
