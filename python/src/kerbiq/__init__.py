@@ -17,11 +17,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "KerbiqError", "hash_bytes", "hash_text", "hash_file", "stamp_hash", "stamp_text", "stamp_file",
     "stamp_hashes", "stamp_files", "fetch_proof", "verify_proof", "verify_file", "merkle_leaf",
     "merkle_tree", "merkle_root_from_path", "proof_from_batch",
+    "seal_logs", "verify_log", "prove_line", "verify_line_proof", "SEAL_SCHEME",
     "DEFAULT_API", "DEFAULT_INDEXER", "MAINNET_GENESIS", "NOTE_PREFIX", "MERKLE_NOTE_PREFIX", "MERKLE_SCHEME",
 ]
 
@@ -311,3 +312,6 @@ def verify_file(proof_path: "str | os.PathLike", original_path: "str | os.PathLi
     """Verify a .kerbiq.json file, optionally against the original file."""
     proof = json.loads(Path(proof_path).read_text(encoding="utf-8"))
     return verify_proof(proof, file_hash=hash_file(original_path) if original_path else None, **kw)
+
+
+from .seal import SEAL_SCHEME, prove_line, seal_logs, verify_line_proof, verify_log  # noqa: E402

@@ -4,11 +4,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  hashBytes, hashFile, stampHash, stampHashes, stampFiles, fetchProof, verifyProof,
+  hashBytes, hashFile, stampHash, stampHashes, stampFiles, fetchProof, verifyProof, sealLogs, verifyLog,
   DEFAULT_API, DEFAULT_INDEXER,
 } from 'kerbiq';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const HEX64 = /^[a-f0-9]{64}$/i;
 const FREE_KEY_URL = 'https://kerbiq.eu/en/api-key/';
 const MAX_INLINE_PROOFS = 20;
@@ -118,6 +118,34 @@ export function createServer(opts = {}) {
         files: res.files.map(f => ({ file: f.file, proofFile: f.out, alreadyStamped: f.existing, ...summary(f.proof) })),
       });
     } catch (e) { return fail(e.code === 'ENOENT' ? `File not found: ${e.path}` : errText(e, apiKey)); }
+  });
+
+  server.registerTool('seal_log', {
+    title: 'Seal running logs',
+    description: 'Make append-only logs (JSONL, text) tamper-evident for record-keeping such as EU AI Act Art. 12: seals everything written since the last call (complete lines only) and anchors it on Algorand, all logs in one transaction. Manifests and proofs go to <log>.kerbiq/. Call it again later to seal new entries. One stamp per log that has new lines.',
+    inputSchema: { paths: z.array(z.string().min(1)).min(1).describe('Log files on this machine') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  }, async ({ paths }) => {
+    try {
+      const r = await sealLogs(paths, client);
+      const text = r.sealed.length ? `Sealed ${r.sealed.length} log segment(s).` : 'Nothing new to seal.';
+      return ok(text, {
+        sealed: r.sealed.map(s => ({ log: s.log, seal: s.seq, bytes: [s.from, s.to], lines: s.lines, txid: s.proof.chain.txid, round: s.proof.chain.round })),
+        skipped: r.skipped,
+      });
+    } catch (e) { return fail(e.code === 'ENOENT' ? `File not found: ${e.path}` : errText(e, apiKey)); }
+  });
+
+  server.registerTool('verify_log', {
+    title: 'Verify a sealed log',
+    description: 'Check that nothing in a sealed log was changed, removed or reordered after sealing, and that every seal is on Algorand mainnet (checked through a public indexer, not KERBIQ). Reports unsealed bytes at the end.',
+    inputSchema: { path: z.string().min(1).describe('Log file that was sealed with seal_log or `kerbiq seal`') },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  }, async ({ path }) => {
+    try {
+      const r = await verifyLog(path, { indexer, fetchImpl });
+      return ok(r.valid ? `VALID: ${r.seals} seal(s), ${r.sealedLines} lines unchanged since sealing.` : 'INVALID: ' + r.checks.filter(c => c.ok === false).map(c => c.detail).join('; '), r);
+    } catch (e) { return fail(e.code === 'ENOENT' ? `File not found: ${e.path}` : String(e.message || e)); }
   });
 
   server.registerTool('verify_proof', {

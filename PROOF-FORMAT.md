@@ -55,6 +55,17 @@ Rules:
 - The path contains only tree hashes. The other files of the batch cannot be derived from them.
 - Older verifiers (npm `kerbiq` 0.1.x) do not know the block and report batch proofs as invalid. From 0.2.0 and on the verify page (since 2026-12-20) they are checked. Single stamps are unchanged.
 
+## Sealed logs (`kerbiq-seal-v1`)
+For append-only logs. Each run seals the bytes written since the previous run (only complete lines, ending with `\n`). Files live next to the log in `<log>.kerbiq/`:
+
+- `seal-000001.json`: manifest, stored as canonical JSON (exactly these keys in this order, no whitespace, UTF-8):
+  `{"scheme":"kerbiq-seal-v1","log":"agent.jsonl","seq":1,"from":0,"to":4096,"lines":37,"sha256":"<hex>","lineRoot":"<hex>","prev":null,"sealedAt":"2026-12-20T12:00:00Z"}`
+- `seal-000001.json.kerbiq.json`: a normal v1 proof file for the SHA-256 of the manifest bytes (usually a Merkle batch leaf).
+
+Fields: `from`/`to` byte range in the log (`to` exclusive), `lines` number of lines, `sha256` of the bytes `from..to`, `lineRoot` = `kerbiq-merkle-v1` root over the SHA-256 of each line without its `\n`, `prev` = SHA-256 of the previous manifest file (null for the first).
+
+Verify: manifests are numbered without gaps, each `from` equals the previous `to`, each `prev` matches, `sha256` and `lineRoot` match the log, and each manifest's proof is valid on chain. A single line can be disclosed with its hash, its Merkle path to `lineRoot`, the manifest and the proof (`kerbiq prove-line`). This shows a log was not changed after sealing; it cannot show that nothing was left out before a line was written.
+
 ## Verification levels
 1. **Fingerprint:** SHA-256 of the file = `hash.value` (computed locally; the file never leaves the machine).
 2. **Chain entry:** the transaction `txid` exists on mainnet, its note is `kerbiq/v1:sha256:<hash>` (batch: Merkle path to the root first, then `kerbiq/v1:merkle-sha256:<root>`), and round and time match. Checkable through any public indexer or your own node.

@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: KERBIQ API
+  version: "1.0.0"
+  summary: Tamper-evident SHA-256 timestamps anchored on Algorand mainnet.
+  description: |
+    Hash locally, send only the SHA-256 fingerprint, get back a proof file (`.kerbiq.json`)
+    that anyone can verify without KERBIQ. Files never leave your machine.
+
+    * Free API key (1,000 stamps per month): https://kerbiq.eu/en/api-key/
+    * Plans: https://kerbiq.eu/en/pricing/
+    * Proof format: https://github.com/kerbiq/kerbiq/blob/main/PROOF-FORMAT.md
+    * SDKs: npm `kerbiq`, PyPI `kerbiq`, MCP server `kerbiq-mcp`, GitHub Action `kerbiq/stamp-action`
+  contact:
+    name: KERBIQ
+    email: info@kerbiq.de
+    url: https://kerbiq.eu
+  license:
+    name: MIT (SDKs and proof format)
+    identifier: MIT
+  termsOfService: https://kerbiq.eu/en/terms.html
+externalDocs:
+  description: Documentation
+  url: https://kerbiq.eu/en/docs/
+servers:
+  - url: https://kerbiq.de/api/v1
+tags:
+  - name: stamp
+    description: Create timestamps (API key or x402 payment)
+  - name: proof
+    description: Fetch proof files (public, no key)
+paths:
+  /stamp.php:
+    post:
+      tags: [stamp]
+      operationId: stampHash
+      summary: Stamp one SHA-256 hash
+      description: Creates one Algorand transaction with the note `kerbiq/v1:sha256:<hash>`. A hash that was stamped before returns the existing proof at no cost (200).
+      security:
+        - bearerAuth: []
+        - apiKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hash]
+              properties:
+                hash: { $ref: '#/components/schemas/Sha256' }
+      responses:
+        '201':
+          description: New stamp
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StampResult' }
+        '200':
+          description: Already stamped, existing proof returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StampResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /batch.php:
+    post:
+      tags: [stamp]
+      operationId: stampBatch
+      summary: Stamp many hashes in one Merkle batch
+      description: |
+        One Algorand transaction with the note `kerbiq/v1:merkle-sha256:<root>` (scheme `kerbiq-merkle-v1`).
+        Each new hash counts as one stamp for the quota. Limits per call: free 100, Developer 1,000, Team/Business 10,000 (413 above).
+        Build a leaf's proof file from `batch` + its entry in `leaves`, or fetch it with `GET /proof.php?hash=`.
+      security:
+        - bearerAuth: []
+        - apiKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hashes]
+              properties:
+                hashes:
+                  type: array
+                  minItems: 1
+                  items: { $ref: '#/components/schemas/Sha256' }
+      responses:
+        '201':
+          description: Batch stamped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchResult' }
+        '200':
+          description: All hashes were already stamped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '413':
+          description: Too many hashes for your plan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - type: object
+                    properties:
+                      max: { type: integer }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /x402-stamp.php:
+    post:
+      tags: [stamp]
+      operationId: stampWithX402
+      summary: Stamp one hash, pay per call with x402 (no API key)
+      security: []
+      description: |
+        Without payment the server answers 402 with a `PAYMENT-REQUIRED` header (x402 v2):
+        0.01 USDC on Algorand mainnet (ASA 31566704, network `algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k`),
+        fees sponsored by the GoPlausible facilitator. Retry with the `PAYMENT-SIGNATURE` header; the response carries `PAYMENT-RESPONSE`.
+        Business customers only (B2B). Already stamped hashes are returned free.
+      parameters:
+        - in: header
+          name: PAYMENT-SIGNATURE
+          required: false
+          schema: { type: string }
+          description: Base64 x402 payment payload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hash]
+              properties:
+                hash: { $ref: '#/components/schemas/Sha256' }
+      responses:
+        '200':
+          description: Stamped (paid) or already stamped (free)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  existing: { type: boolean }
+                  paid: { type: boolean }
+                  payment: { type: object, description: Settlement result from the facilitator }
+                  proof: { $ref: '#/components/schemas/Proof' }
+        '402':
+          description: Payment required, see the PAYMENT-REQUIRED header
+          headers:
+            PAYMENT-REQUIRED:
+              schema: { type: string }
+              description: Base64 JSON with the accepted payment requirements
+        '400': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+  /proof.php:
+    get:
+      tags: [proof]
+      operationId: getProof
+      summary: Fetch a proof file by hash or transaction id
+      security: []
+      description: Public. With `hash` you get the full proof file (also for batch leaves). With `txid` of a batch transaction you get only the batch data. The post-quantum part (`lightHeaderProof`, `stateProofRound`) is filled in 25 to 70 minutes after stamping.
+      parameters:
+        - in: query
+          name: hash
+          schema: { $ref: '#/components/schemas/Sha256' }
+        - in: query
+          name: txid
+          schema: { type: string, pattern: '^[A-Z2-7]{52}$' }
+        - in: query
+          name: download
+          schema: { type: string }
+          allowEmptyValue: true
+          description: Present = send as file download
+      responses:
+        '200':
+          description: Proof file, or batch info for a batch txid
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Proof'
+                  - type: object
+                    properties:
+                      batch: { $ref: '#/components/schemas/BatchInfo' }
+                      hint: { type: string }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: 'API key `kq_` + 32 hex chars. Free at https://kerbiq.eu/en/api-key/'
+    apiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Sha256:
+      type: string
+      pattern: '^[a-fA-F0-9]{64}$'
+      description: SHA-256 of your file, hex
+      examples: ['e49cf200ce5b03cf2325d037b78287ca4ae3eaf18a4bbd20e240be902e27e014']
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    StampResult:
+      type: object
+      properties:
+        existing: { type: boolean }
+        proof: { $ref: '#/components/schemas/Proof' }
+    Chain:
+      type: object
+      properties:
+        network: { type: string, const: algorand-mainnet }
+        genesisHash: { type: string }
+        txid: { type: string }
+        round: { type: integer }
+        roundTime: { type: string, format: date-time }
+        sender: { type: string }
+        note: { type: string, description: 'kerbiq/v1:sha256:<hash> or kerbiq/v1:merkle-sha256:<root>' }
+    Inclusion:
+      type: object
+      properties:
+        txProof:
+          type: [object, 'null']
+          properties:
+            hashtype: { type: string }
+            idx: { type: integer }
+            proof: { type: string }
+            stibhash: { type: string }
+            treedepth: { type: integer }
+        lightHeaderProof:
+          type: [object, 'null']
+          properties:
+            index: { type: integer }
+            proof: { type: string }
+            treedepth: { type: integer }
+        stateProofRound: { type: [integer, 'null'] }
+    MerklePath:
+      type: array
+      items:
+        type: object
+        properties:
+          side: { type: string, enum: [L, R] }
+          hash: { type: string }
+    Proof:
+      type: object
+      description: Proof file `.kerbiq.json` version 1, see PROOF-FORMAT.md
+      required: [kerbiq, hash, chain]
+      properties:
+        kerbiq: { type: integer, const: 1 }
+        hash:
+          type: object
+          properties:
+            alg: { type: string, const: sha256 }
+            value: { $ref: '#/components/schemas/Sha256' }
+        merkle:
+          type: object
+          description: Only for batch leaves
+          properties:
+            scheme: { type: string, const: kerbiq-merkle-v1 }
+            root: { type: string }
+            size: { type: integer }
+            index: { type: integer }
+            path: { $ref: '#/components/schemas/MerklePath' }
+        file:
+          type: [object, 'null']
+          properties:
+            name: { type: string }
+            size: { type: integer }
+        chain: { $ref: '#/components/schemas/Chain' }
+        inclusion: { $ref: '#/components/schemas/Inclusion' }
+        issuedBy: { type: string }
+        issuedAt: { type: string, format: date-time }
+    BatchInfo:
+      type: object
+      properties:
+        scheme: { type: string, const: kerbiq-merkle-v1 }
+        root: { type: string }
+        size: { type: integer }
+        chain: { $ref: '#/components/schemas/Chain' }
+        inclusion: { $ref: '#/components/schemas/Inclusion' }
+        issuedBy: { type: string }
+        issuedAt: { type: string, format: date-time }
+    BatchResult:
+      type: object
+      properties:
+        existing:
+          type: array
+          items:
+            type: object
+            properties:
+              hash: { type: string }
+              txid: { type: string }
+              proof: { $ref: '#/components/schemas/Proof' }
+        batch:
+          oneOf:
+            - $ref: '#/components/schemas/BatchInfo'
+            - type: 'null'
+        leaves:
+          type: array
+          items:
+            type: object
+            properties:
+              hash: { type: string }
+              index: { type: integer }
+              path: { $ref: '#/components/schemas/MerklePath' }

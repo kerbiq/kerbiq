@@ -31,7 +31,7 @@ Claude Code:
 claude mcp add kerbiq -e KERBIQ_API_KEY=kq_... -- npx -y kerbiq-mcp
 ```
 
-Without a key, `verify_proof` and `get_proof` still work.
+Without a key, `verify_proof`, `verify_log` and `get_proof` still work.
 
 ## Tools
 
@@ -41,6 +41,8 @@ Without a key, `verify_proof` and `get_proof` still work.
 | `stamp_hash` | Anchor one SHA-256 hash. |
 | `stamp_hashes` | Anchor many hashes in one transaction (Merkle batch). |
 | `stamp_files` | Hash files or whole folders, anchor them in batches, write `<file>.kerbiq.json` next to each. |
+| `seal_log` | Seal running logs (JSONL, text): everything written since the last call, all logs in one transaction. For record-keeping such as EU AI Act Art. 12. |
+| `verify_log` | Check that nothing in a sealed log was changed, removed or reordered, and that every seal is on chain. |
 | `verify_proof` | Check a proof (object, JSON or path) against Algorand mainnet, optionally with the original text or file. |
 | `get_proof` | Fetch the latest proof by hash or transaction id. The post-quantum state proof chain is added 25 to 70 minutes after stamping. |
 

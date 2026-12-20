@@ -33,10 +33,10 @@ async function connect(opts) {
   return client;
 }
 
-test('lists six tools', async () => {
+test('lists eight tools', async () => {
   const c = await connect({ apiKey: 'kq_x', fetchImpl: mockFetch([]) });
   const names = (await c.listTools()).tools.map(t => t.name).sort();
-  assert.deepEqual(names, ['get_proof', 'stamp_files', 'stamp_hash', 'stamp_hashes', 'stamp_text', 'verify_proof']);
+  assert.deepEqual(names, ['get_proof', 'seal_log', 'stamp_files', 'stamp_hash', 'stamp_hashes', 'stamp_text', 'verify_log', 'verify_proof']);
 });
 
 test('stamp_text sends only the hash and saves the proof', async () => {
@@ -83,4 +83,18 @@ test('verify_proof rejects input without proof', async () => {
   const c = await connect({ apiKey: 'kq_x', fetchImpl: mockFetch([]) });
   const r = await c.callTool({ name: 'verify_proof', arguments: {} });
   assert.ok(r.isError);
+});
+
+test('seal_log seals new lines once, then reports nothing new', async () => {
+  const calls = [], dir = await mkdtemp(join(tmpdir(), 'kq-'));
+  const log = join(dir, 'agent.jsonl');
+  await writeFile(log, '{"step":1}\n{"step":2}\n');
+  const c = await connect({ apiKey: 'kq_x', fetchImpl: mockFetch(calls) });
+  const r1 = await c.callTool({ name: 'seal_log', arguments: { paths: [log] } });
+  assert.equal(JSON.parse(r1.content[0].text.split('\n\n')[1]).sealed[0].lines, 2);
+  assert.equal(calls.filter(x => x.url.endsWith('/batch.php')).length, 1);
+  const r2 = await c.callTool({ name: 'seal_log', arguments: { paths: [log] } });
+  assert.match(r2.content[0].text, /Nothing new/);
+  const v = await c.callTool({ name: 'verify_log', arguments: { path: log } });
+  assert.ok(v.content[0].text);
 });

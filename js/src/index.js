@@ -206,3 +206,4 @@ export async function verifyFile(proofPath, originalPath, opts = {}) {
   const fileHash = originalPath ? await hashFile(originalPath) : undefined;
   return verifyProof(proof, { ...opts, fileHash });
 }
+export * from './seal.js';

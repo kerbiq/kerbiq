@@ -1,6 +1,6 @@
 {
   "name": "kerbiq",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Tamper-evident timestamps for files and logs, anchored on Algorand (post-quantum state proofs). Hash locally, stamp via the KERBIQ API, verify without trusting us.",
   "type": "module",
   "main": "./src/index.js",

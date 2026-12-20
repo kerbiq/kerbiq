@@ -31,3 +31,17 @@ export function stampFiles(paths: string[], opts?: ClientOpts & { batchSize?: nu
 export function fetchProof(q: { txid?: string; hash?: string }, opts?: ClientOpts): Promise<KerbiqProof>;
 export function verifyProof(proof: KerbiqProof, opts?: { fileHash?: string; indexer?: string; fetchImpl?: typeof fetch }): Promise<VerifyResult>;
 export function verifyFile(proofPath: string, originalPath?: string, opts?: { indexer?: string }): Promise<VerifyResult>;
+export const SEAL_SCHEME: 'kerbiq-seal-v1';
+export interface SealManifest { scheme: 'kerbiq-seal-v1'; log: string; seq: number; from: number; to: number; lines: number; sha256: string; lineRoot: string; prev: string | null; sealedAt: string }
+export function sealDir(logPath: string): string;
+export function manifestBytes(m: SealManifest): Buffer;
+export function lineHashes(buf: Uint8Array): string[];
+export function loadSeals(logPath: string): Promise<{ seq: number; file: string; bytes: Buffer; manifest: SealManifest; proofFile: string }[]>;
+export function sealLogs(paths: string[], opts?: ClientOpts & { batchSize?: number; now?: () => string }): Promise<{
+  sealed: { log: string; seq: number; from: number; to: number; lines: number; manifest: string; proof: KerbiqProof }[];
+  skipped: { log: string; reason: string }[]; batches: object[] }>;
+export function verifyLog(logPath: string, opts?: { offline?: boolean; indexer?: string; fetchImpl?: typeof fetch }): Promise<{
+  valid: boolean; seals: number; sealedBytes: number; sealedLines: number; unsealedBytes: number; firstTime?: string; lastTime?: string; checks: Check[] }>;
+export interface LineProof { scheme: 'kerbiq-seal-v1'; line: number; lineIndex: number; lineHash: string; path: MerkleStep[]; manifest: SealManifest; stamp: KerbiqProof }
+export function proveLine(logPath: string, lineNo: number): Promise<LineProof>;
+export function verifyLineProof(lp: LineProof, lineText?: string, opts?: { indexer?: string; fetchImpl?: typeof fetch }): Promise<{ valid: boolean; time?: string; checks: Check[] }>;

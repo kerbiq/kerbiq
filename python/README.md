@@ -27,6 +27,26 @@ r = kerbiq.verify_file("results.csv.kerbiq.json", "results.csv")
 print(r["valid"], r["time"])
 ```
 
+
+## Seal running logs (AI Act Art. 12, audit trails)
+
+Every run seals only what was written since the last run; all logs of one run share one transaction. Same format as the npm package (`kerbiq-seal-v1`), so both can check each other's seals.
+
+```bash
+kerbiq seal agent.jsonl                 # e.g. from cron every hour
+kerbiq seal --every 300 logs/*.jsonl    # or keep running
+kerbiq verify-log agent.jsonl           # VALID, or which bytes were changed after sealing
+kerbiq prove-line agent.jsonl 1234      # one entry for an auditor, without the rest of the log
+```
+
+```python
+from kerbiq import seal_logs, verify_log
+seal_logs(["agent.jsonl"])
+print(verify_log("agent.jsonl")["valid"])
+```
+
+Each seal is a small manifest in `<log>.kerbiq/` (byte range, SHA-256, Merkle root over the lines, hash of the previous manifest) whose hash is stamped on Algorand. Logs must be append-only; after rotation start a new file and keep the old one with its `.kerbiq` folder. One stamp per log and run: hourly is about 720 per month (free plan), every 5 minutes about 8,640 (Developer plan).
+
 ## Typical uses
 
 - **Research data:** prove which version of a dataset, notebook or preregistration existed on a given date.
