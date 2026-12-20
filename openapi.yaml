@@ -160,6 +160,81 @@ paths:
               description: Base64 JSON with the accepted payment requirements
         '400': { $ref: '#/components/responses/Error' }
         '502': { $ref: '#/components/responses/Error' }
+  /x402-batch.php:
+    post:
+      tags: [stamp]
+      operationId: stampBatchWithX402
+      summary: Stamp up to 100 hashes in one transaction, one x402 payment (no API key)
+      security: []
+      description: |
+        Like `/x402-stamp.php`, but for a list. Price is 0.01 USDC per new hash; the 402 answer states the total.
+        Already stamped hashes are free and returned under `existing`. All new hashes share one Algorand
+        transaction (Merkle root, `kerbiq-merkle-v1`); each gets its own proof file. If the set of new hashes
+        changes between the 402 and the paid retry, the amount no longer matches and a fresh 402 is returned.
+        Business customers only (B2B).
+      parameters:
+        - in: header
+          name: PAYMENT-SIGNATURE
+          required: false
+          schema: { type: string }
+          description: Base64 x402 payment payload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hashes]
+              properties:
+                hashes:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/Sha256' }
+      responses:
+        '200':
+          description: Stamped (paid) or all already stamped (free)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  existing:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hash: { $ref: '#/components/schemas/Sha256' }
+                        proof: { $ref: '#/components/schemas/Proof' }
+                  paid: { type: boolean }
+                  count: { type: integer, description: Number of newly stamped hashes }
+                  amount: { type: string, description: Total paid in atomic USDC units }
+                  payment: { type: object, description: Settlement result from the facilitator }
+                  proofs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hash: { $ref: '#/components/schemas/Sha256' }
+                        proof: { $ref: '#/components/schemas/Proof' }
+        '402':
+          description: Payment required, see the PAYMENT-REQUIRED header (amount = 10000 x new hashes)
+          headers:
+            PAYMENT-REQUIRED:
+              schema: { type: string }
+              description: Base64 JSON with the accepted payment requirements
+        '400': { $ref: '#/components/responses/Error' }
+        '413':
+          description: More than 100 hashes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - type: object
+                    properties:
+                      max: { type: integer }
+        '502': { $ref: '#/components/responses/Error' }
   /proof.php:
     get:
       tags: [proof]
