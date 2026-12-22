@@ -1,5 +1,7 @@
 # KERBIQ
 
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/github-com-kerbiq-kerbiq-tree-main-mcp)
+
 Tamper-evident timestamps for files, logs and AI output. Hash locally, anchor the SHA-256 on Algorand mainnet, get a small `.kerbiq.json` proof that anyone can verify **without trusting KERBIQ**.
 
 Website: [kerbiq.eu](https://kerbiq.eu) (EN) · [kerbiq.de](https://kerbiq.de) (DE) · Free API key: [kerbiq.eu/en/api-key](https://kerbiq.eu/en/api-key/) · API docs: [kerbiq.eu/en/docs](https://kerbiq.eu/en/docs/)
