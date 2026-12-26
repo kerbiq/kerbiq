@@ -1,0 +1,26 @@
+name: anchors
+# Verifies every new Algorand state proof and appends the start values to stateproof/anchors/.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+concurrency: anchors
+permissions:
+  contents: write
+jobs:
+  extend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node stateproof/tools/anchors.mjs stateproof/anchors
+      - run: |
+          git add stateproof/anchors
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Extend state proof anchors'
+          git push
