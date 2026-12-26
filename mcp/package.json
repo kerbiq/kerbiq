@@ -1,6 +1,6 @@
 {
   "name": "kerbiq-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server for KERBIQ: let AI agents timestamp their outputs and files, seal running logs (EU AI Act Art. 12) on Algorand and verify proofs without trusting KERBIQ.",
   "type": "module",
   "bin": {
@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "kerbiq": "^0.3.0",
+    "kerbiq": "^0.4.0",
     "zod": "^3.25.0"
   },
   "keywords": [

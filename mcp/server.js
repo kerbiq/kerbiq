@@ -8,7 +8,7 @@ import {
   DEFAULT_API, DEFAULT_INDEXER,
 } from 'kerbiq';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 const HEX64 = /^[a-f0-9]{64}$/i;
 const FREE_KEY_URL = 'https://kerbiq.eu/en/api-key/';
 const MAX_INLINE_PROOFS = 20;

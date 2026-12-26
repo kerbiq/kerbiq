@@ -3,12 +3,12 @@
   "name": "io.github.kerbiq/kerbiq-mcp",
   "description": "Tamper-evident timestamps for AI agent outputs, logs and files, anchored on Algorand.",
   "repository": { "url": "https://github.com/kerbiq/kerbiq", "source": "github", "subfolder": "mcp" },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "kerbiq-mcp",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "KERBIQ_API_KEY", "description": "KERBIQ API key (free at https://kerbiq.eu/en/api-key/). Needed for stamping, not for verifying.", "isRequired": false, "isSecret": true, "format": "string" }
