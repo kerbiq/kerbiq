@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kerbiq"
-version = "0.2.0"
+version = "0.3.0"
 description = "Tamper-evident timestamps for files, logs and AI output, anchored on Algorand. Hash locally, verify without trusting KERBIQ."
 readme = "README.md"
 license = "MIT"

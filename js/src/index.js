@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 export const DEFAULT_API = 'https://kerbiq.de/api/v1';
 export const DEFAULT_INDEXER = 'https://mainnet-idx.4160.nodely.dev';
+export const DEFAULT_ALGOD = 'https://mainnet-api.4160.nodely.dev';
+export const DEFAULT_ANCHORS = 'https://raw.githubusercontent.com/kerbiq/kerbiq/main/stateproof/anchors';
 export const MAINNET_GENESIS = 'wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=';
 export const NOTE_PREFIX = 'kerbiq/v1:sha256:';
 export const MERKLE_NOTE_PREFIX = 'kerbiq/v1:merkle-sha256:';
@@ -158,12 +160,20 @@ export async function fetchProof({ txid, hash }, { apiUrl = process.env.KERBIQ_A
   return body;
 }
 
+// Level 3: transaction -> block -> Falcon-signed state proof (src/stateproof.js, bundled, no dependencies).
+async function checkStateProof(proof, tx, { algod, anchorsUrl, fetchImpl }) {
+  const { checkPostQuantum } = await import('./stateproof.js');
+  const get = async url => { const r = await fetchImpl(url); if (!r.ok) throw new KerbiqError(`HTTP ${r.status}`, r.status); return r; };
+  return checkPostQuantum(proof, tx, { algod, getBytes: async url => new Uint8Array(await (await get(url)).arrayBuffer()),
+    loadAnchors: anchorsUrl ? async n => (await get(`${anchorsUrl}/${n}.json`)).json() : null });
+}
+
 /**
  * Verify a proof against Algorand mainnet via a public indexer. Does not contact KERBIQ.
  * @param {object} proof  parsed .kerbiq.json
- * @param {{fileHash?:string, indexer?:string}} opts
+ * @param {{fileHash?:string, indexer?:string, algod?:string, anchorsUrl?:string|null}} opts
  */
-export async function verifyProof(proof, { fileHash, indexer = DEFAULT_INDEXER, fetchImpl = fetch } = {}) {
+export async function verifyProof(proof, { fileHash, indexer = DEFAULT_INDEXER, algod = DEFAULT_ALGOD, anchorsUrl = DEFAULT_ANCHORS, fetchImpl = fetch } = {}) {
   const checks = [];
   const add = (id, ok, detail) => checks.push({ id, ok, detail });
   const expected = String(proof?.hash?.value || '').toLowerCase();
@@ -193,11 +203,13 @@ export async function verifyProof(proof, { fileHash, indexer = DEFAULT_INDEXER, 
   const roundOk = !proof.chain.round || proof.chain.round === t['confirmed-round'];
   const time = new Date(t['round-time'] * 1000).toISOString();
   add('time', roundOk, `confirmed in round ${t['confirmed-round']} at ${time}`);
-  const pq = Boolean(proof.inclusion?.lightHeaderProof && proof.inclusion?.stateProofRound);
-  add('postQuantum', null, pq
-    ? `state proof chain included (up to round ${proof.inclusion.stateProofRound}); cryptographic check of this chain is not yet implemented`
-    : 'state proof chain not yet in this proof file (fetch again later)');
-  return { valid: checks.every(c => c.ok !== false), round: t['confirmed-round'], time, postQuantumChain: pq, checks };
+  const has = Boolean(proof.inclusion?.lightHeaderProof && proof.inclusion?.stateProof);
+  const pq = has ? await checkStateProof(proof, t, { algod, anchorsUrl, fetchImpl }) : { ok: null };
+  add('postQuantum', pq.ok, !has ? 'state proof chain not yet in this proof file (fetch again later)'
+    : pq.ok ? `post-quantum chain verified: ${pq.signatures} Falcon signatures confirm the block (state proof up to round ${pq.stateProofRound}); start value from ${pq.anchor === 'list' ? 'the published anchor list' : 'the Algorand node, not in the published anchor list yet'}`
+    : pq.ok === false ? `post-quantum chain does NOT match this stamp: ${pq.reason}`
+    : `state proof chain included, but not checkable right now (${pq.reason})`);
+  return { valid: checks.every(c => c.ok !== false), round: t['confirmed-round'], time, postQuantumChain: has, postQuantumVerified: pq.ok === true, postQuantumAnchor: pq.anchor ?? null, checks };
 }
 
 /** Convenience: verify a proof file, optionally against the original file. */

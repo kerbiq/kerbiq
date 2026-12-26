@@ -20,7 +20,7 @@ Website: [kerbiq.eu](https://kerbiq.eu) (EN) · [kerbiq.de](https://kerbiq.de) (
 
 ## Why you can verify without us
 
-A proof file contains the hash, the Algorand transaction id and round, and (after 25 to 70 minutes) the inclusion path up to an Algorand state proof signed with Falcon, a NIST post-quantum signature scheme. `verifyProof` in `js/` checks the proof against any public Algorand indexer. It never calls KERBIQ. If KERBIQ disappears, your proofs keep working.
+A proof file contains the hash, the Algorand transaction id and round, and (after 25 to 70 minutes) the inclusion path up to an Algorand state proof signed with Falcon, a NIST post-quantum signature scheme. `verifyProof` in `js/` checks the proof against any public Algorand indexer, including the state proof and its Falcon signatures. It never calls KERBIQ. If KERBIQ disappears, your proofs keep working.
 
 ```bash
 npx kerbiq verify report.pdf.kerbiq.json report.pdf
@@ -38,7 +38,7 @@ kerbiq stamp ./dataset/           # whole folder, one transaction (Merkle batch)
 ## Honest limits
 
 - KERBIQ proves that data existed at a point in time and has not changed since. It is not a notary, not a qualified eIDAS timestamp and not legal advice.
-- The anchoring transaction is Ed25519-signed; the post-quantum property comes from the state proof chain. Cryptographic verification of that chain in the client is on the roadmap.
+- The anchoring transaction is Ed25519-signed; the post-quantum property comes from the state proof chain. The clients in `js/` and `python/` verify that chain completely, down to every Falcon signature; code and start values are in `stateproof/`. The verifier has not been audited by a third party.
 - The stamping API itself (PHP, hosted in Germany) is not part of this repository.
 
 ## Contributing and security

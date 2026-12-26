@@ -17,7 +17,7 @@ export interface KerbiqProof {
 }
 export interface ClientOpts { apiKey?: string; apiUrl?: string; fetchImpl?: typeof fetch }
 export interface Check { id: string; ok: boolean | null; detail: string }
-export interface VerifyResult { valid: boolean; round?: number; time?: string; postQuantumChain?: boolean; checks: Check[] }
+export interface VerifyResult { valid: boolean; round?: number; time?: string; postQuantumChain?: boolean; postQuantumVerified?: boolean; postQuantumAnchor?: 'list' | 'node' | null; checks: Check[] }
 export function hashBytes(data: string | Uint8Array): string;
 export function hashFile(path: string): Promise<string>;
 export function stampHash(hash: string, opts?: ClientOpts): Promise<{ existing: boolean; proof: KerbiqProof }>;
@@ -29,8 +29,8 @@ export function proofFromBatch(batch: object, leaf: { hash: string; index: numbe
 export function stampHashes(hashes: string[], opts?: ClientOpts & { batchSize?: number }): Promise<{ proofs: Map<string, KerbiqProof>; batches: object[]; existing: string[] }>;
 export function stampFiles(paths: string[], opts?: ClientOpts & { batchSize?: number }): Promise<{ files: { file: string; hash: string; out: string; existing: boolean; proof: KerbiqProof }[]; batches: object[] }>;
 export function fetchProof(q: { txid?: string; hash?: string }, opts?: ClientOpts): Promise<KerbiqProof>;
-export function verifyProof(proof: KerbiqProof, opts?: { fileHash?: string; indexer?: string; fetchImpl?: typeof fetch }): Promise<VerifyResult>;
-export function verifyFile(proofPath: string, originalPath?: string, opts?: { indexer?: string }): Promise<VerifyResult>;
+export function verifyProof(proof: KerbiqProof, opts?: { fileHash?: string; indexer?: string; algod?: string; anchorsUrl?: string | null; fetchImpl?: typeof fetch }): Promise<VerifyResult>;
+export function verifyFile(proofPath: string, originalPath?: string, opts?: { indexer?: string; algod?: string; anchorsUrl?: string | null }): Promise<VerifyResult>;
 export const SEAL_SCHEME: 'kerbiq-seal-v1';
 export interface SealManifest { scheme: 'kerbiq-seal-v1'; log: string; seq: number; from: number; to: number; lines: number; sha256: string; lineRoot: string; prev: string | null; sealedAt: string }
 export function sealDir(logPath: string): string;

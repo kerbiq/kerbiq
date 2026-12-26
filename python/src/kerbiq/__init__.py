@@ -17,17 +17,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     "KerbiqError", "hash_bytes", "hash_text", "hash_file", "stamp_hash", "stamp_text", "stamp_file",
     "stamp_hashes", "stamp_files", "fetch_proof", "verify_proof", "verify_file", "merkle_leaf",
     "merkle_tree", "merkle_root_from_path", "proof_from_batch",
     "seal_logs", "verify_log", "prove_line", "verify_line_proof", "SEAL_SCHEME",
-    "DEFAULT_API", "DEFAULT_INDEXER", "MAINNET_GENESIS", "NOTE_PREFIX", "MERKLE_NOTE_PREFIX", "MERKLE_SCHEME",
+    "DEFAULT_API", "DEFAULT_INDEXER", "DEFAULT_ALGOD", "DEFAULT_ANCHORS", "MAINNET_GENESIS", "NOTE_PREFIX", "MERKLE_NOTE_PREFIX", "MERKLE_SCHEME",
 ]
 
 DEFAULT_API = "https://kerbiq.de/api/v1"
 DEFAULT_INDEXER = "https://mainnet-idx.4160.nodely.dev"
+DEFAULT_ALGOD = "https://mainnet-api.4160.nodely.dev"
+DEFAULT_ANCHORS = "https://raw.githubusercontent.com/kerbiq/kerbiq/main/stateproof/anchors"
 MAINNET_GENESIS = "wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8="
 NOTE_PREFIX = "kerbiq/v1:sha256:"
 MERKLE_NOTE_PREFIX = "kerbiq/v1:merkle-sha256:"
@@ -60,6 +62,15 @@ def _http(method: str, url: str, headers: dict, body: Optional[bytes]) -> "tuple
         return status, json.loads(raw.decode("utf-8")) if raw else {}
     except ValueError:
         return status, {}
+
+
+def _http_bytes(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": _UA})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.read()
+    except urllib.error.URLError as e:
+        raise KerbiqError(f"network error: {e.reason}") from e
 
 
 def _api(api_url: Optional[str]) -> str:
@@ -247,9 +258,10 @@ def fetch_proof(*, txid: Optional[str] = None, hash: Optional[str] = None, api_u
 
 # ---------------------------------------------------------------- verification (never contacts KERBIQ)
 def verify_proof(proof: dict, *, file_hash: Optional[str] = None, indexer: Optional[str] = None,
-                 transport: Transport = _http) -> dict:
+                 algod: Optional[str] = None, anchors_url: Optional[str] = DEFAULT_ANCHORS,
+                 transport: Transport = _http, get_bytes: Callable[[str], bytes] = _http_bytes) -> dict:
     """Verify a proof against Algorand mainnet via a public indexer.
-    Returns {"valid", "round", "time", "post_quantum_chain", "checks": [{"id", "ok", "detail"}]}."""
+    Returns {"valid", "round", "time", "post_quantum_chain", "post_quantum_verified", "post_quantum_anchor", "checks": [{"id", "ok", "detail"}]}."""
     checks: list = []
 
     def add(cid, ok, detail):
@@ -300,12 +312,29 @@ def verify_proof(proof: dict, *, file_hash: Optional[str] = None, indexer: Optio
     when = datetime.fromtimestamp(int(t.get("round-time", 0)), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     add("time", round_ok, f"confirmed in round {rnd} at {when}")
     inc = proof.get("inclusion") or {}
-    pq = bool(inc.get("lightHeaderProof") and inc.get("stateProofRound"))
-    add("postQuantum", None,
-        f"state proof chain included (up to round {inc.get('stateProofRound')}); cryptographic check of this chain is not yet implemented"
-        if pq else "state proof chain not yet in this proof file (fetch again later)")
-    return {"valid": all(c["ok"] is not False for c in checks), "round": rnd, "time": when,
-            "post_quantum_chain": pq, "checks": checks}
+    has = bool(inc.get("lightHeaderProof") and inc.get("stateProof"))
+    pq: dict = {"ok": None}
+    if has:
+        from .stateproof import check_post_quantum
+
+        def load_anchors(n: int) -> Any:
+            st, lst = transport("GET", f"{anchors_url}/{n}.json", {}, None)
+            return lst if st < 400 else None
+        pq = check_post_quantum(proof, t, algod=(algod or os.environ.get("KERBIQ_ALGOD") or DEFAULT_ALGOD).rstrip("/"),
+                                get_bytes=get_bytes, load_anchors=load_anchors if anchors_url else None)
+    if not has:
+        detail = "state proof chain not yet in this proof file (fetch again later)"
+    elif pq["ok"]:
+        src = "the published anchor list" if pq["anchor"] == "list" else "the Algorand node, not in the published anchor list yet"
+        detail = (f"post-quantum chain verified: {pq['signatures']} Falcon signatures confirm the block "
+                  f"(state proof up to round {pq['state_proof_round']}); start value from {src}")
+    elif pq["ok"] is False:
+        detail = f"post-quantum chain does NOT match this stamp: {pq['reason']}"
+    else:
+        detail = f"state proof chain included, but not checkable right now ({pq['reason']})"
+    add("postQuantum", pq["ok"], detail)
+    return {"valid": all(c["ok"] is not False for c in checks), "round": rnd, "time": when, "post_quantum_chain": has,
+            "post_quantum_verified": pq["ok"] is True, "post_quantum_anchor": pq.get("anchor"), "checks": checks}
 
 
 def verify_file(proof_path: "str | os.PathLike", original_path: "str | os.PathLike | None" = None, **kw) -> dict:

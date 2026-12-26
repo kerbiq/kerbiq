@@ -57,7 +57,7 @@ Each seal is a small manifest in `<log>.kerbiq/` (byte range, SHA-256, Merkle ro
 
 1. The SHA-256 of your file equals the stamped hash (computed locally).
 2. The Algorand mainnet transaction exists and its note is `kerbiq/v1:sha256:<hash>`; for batches the Merkle path is recomputed to the root and the note is `kerbiq/v1:merkle-sha256:<root>`. Round and time come from the chain.
-3. The post-quantum chain (up to a Falcon-signed Algorand state proof) is added to the proof 25 to 70 minutes after stamping: `kerbiq refresh file.kerbiq.json`. Cryptographic verification of that chain is on the roadmap.
+3. The post-quantum chain (up to a Falcon-signed Algorand state proof) is added to the proof 25 to 70 minutes after stamping: `kerbiq refresh file.kerbiq.json`. `kerbiq verify` checks it completely, down to every Falcon signature.
 
 Verification never contacts KERBIQ. Proof format: [PROOF-FORMAT.md](https://github.com/kerbiq/kerbiq/blob/main/PROOF-FORMAT.md). Same format as the [npm package](https://www.npmjs.com/package/kerbiq).
 

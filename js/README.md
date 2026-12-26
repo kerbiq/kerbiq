@@ -45,9 +45,9 @@ How it works (`kerbiq-seal-v1`): each seal is a small manifest in `<log>.kerbiq/
 ## What gets verified
 1. The file's SHA-256 equals the stamped hash (computed locally).
 2. The Algorand mainnet transaction exists and its note is `kerbiq/v1:sha256:<hash>`; round and time come from the chain. For batch proofs the Merkle path is recomputed to the root first, and the note must be `kerbiq/v1:merkle-sha256:<root>`.
-3. Post-quantum chain (Merkle proofs up to a Falcon-signed state proof) is included in the proof file 25–70 minutes after stamping (`kerbiq refresh`). Cryptographic verification of that chain in this library is on the roadmap.
+3. Post-quantum chain (Merkle proofs up to a Falcon-signed state proof) is included in the proof file 25–70 minutes after stamping (`kerbiq refresh`). `verifyProof` checks it completely, down to every Falcon signature (`postQuantumVerified`).
 
-Verification talks only to a public Algorand indexer (default: Nodely), never to KERBIQ.
+Verification talks only to a public Algorand indexer and node (default: Nodely) and reads the [published start values](https://github.com/kerbiq/kerbiq/tree/main/stateproof/anchors) from GitHub (`anchorsUrl: null` turns that off). It never contacts KERBIQ.
 
 ## Honest limits
 - The anchoring transaction itself is Ed25519-signed; the post-quantum property comes from the state proof chain (step 3).

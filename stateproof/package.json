@@ -1,0 +1,7 @@
+{
+  "name": "kerbiq-stateproof-build",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "esbuild src/stateproof.mjs --bundle --minify --format=esm --target=es2020 --legal-comments=inline --banner:js=\"/*! KERBIQ state proof verifier (MIT). Source: github.com/kerbiq/kerbiq/stateproof. Bundles @noble/hashes, (c) Paul Miller, MIT */\" --outfile=dist/stateproof.mjs" },
+  "devDependencies": { "@noble/hashes": "2.5.1", "@noble/post-quantum": "0.8.1", "esbuild": "0.25.12" }
+}
